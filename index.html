@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImageProcessingTool</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f7f9fc;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background: #6a5acd;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+    }
+
+    nav {
+      margin: 20px;
+      text-align: center;
+    }
+
+    nav button {
+      margin: 5px;
+      padding: 10px 20px;
+      border: none;
+      background: #ddd;
+      cursor: pointer;
+      border-radius: 5px;
+      font-weight: bold;
+    }
+
+    nav button.active {
+      background: #6a5acd;
+      color: white;
+    }
+
+    .tool-section {
+      display: none;
+      background: white;
+      padding: 30px;
+      margin: 20px auto;
+      max-width: 800px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+
+    .tool-section.active {
+      display: block;
+    }
+
+    input[type="file"] {
+      margin: 20px 0;
+    }
+
+    button.action {
+      padding: 10px 20px;
+      background: #6a5acd;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button.action:hover {
+      background: #5a4ac7;
+    }
+
+    .preview {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .preview img {
+      width: 120px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      padding: 5px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📸 ImageProcessingTool</h1>
+  <p>Transform, compress, and convert your images with our powerful tools</p>
+</header>
+
+<nav>
+  <button onclick="showTool('pdf')" class="active">Images to PDF</button>
+  <button onclick="showTool('compress')">Compress Image</button>
+</nav>
+
+<!-- Image to PDF -->
+<div id="pdf" class="tool-section active">
+  <h2>Convert Images to PDF</h2>
+  <input type="file" id="pdfInput" accept="image/*" multiple>
+  <p>You can upload up to 100 images</p>
+  <button class="action" onclick="convertToPDF()">Download PDF</button>
+  <div class="preview" id="pdfPreview"></div>
+</div>
+
+<!-- Image Compressor -->
+<div id="compress" class="tool-section">
+  <h2>Compress Images</h2>
+  <input type="file" id="compressInput" accept="image/*" multiple>
+  <p>Upload images to reduce their size</p>
+  <button class="action" onclick="compressImages()">Compress & Download</button>
+  <div class="preview" id="compressPreview"></div>
+</div>
+
+<script>
+  // Switch between tools
+  function showTool(tool) {
+    document.querySelectorAll('.tool-section').forEach(sec => sec.classList.remove('active'));
+    document.getElementById(tool).classList.add('active');
+
+    document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  // Image to PDF
+  async function convertToPDF() {
+    const { jsPDF } = window.jspdf;
+    const input = document.getElementById("pdfInput");
+    if (!input.files.length) {
+      alert("Please select images first!");
+      return;
+    }
+    if (input.files.length > 100) {
+      alert("You can upload up to 100 images only!");
+      return;
+    }
+
+    const pdf = new jsPDF();
+    for (let i = 0; i < input.files.length; i++) {
+      const img = await toBase64(input.files[i]);
+      const imgProps = pdf.getImageProperties(img);
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+      if (i > 0) pdf.addPage();
+      pdf.addImage(img, "JPEG", 0, 0, pdfWidth, pdfHeight);
+    }
+    pdf.save("converted.pdf");
+  }
+
+  // Helper to convert file to base64
+  function toBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+    });
+  }
+
+  // Image Compressor
+  function compressImages() {
+    const input = document.getElementById("compressInput");
+    if (!input.files.length) {
+      alert("Please select images to compress!");
+      return;
+    }
+
+    [...input.files].forEach(file => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = e => {
+        const img = new Image();
+        img.src = e.target.result;
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          const scale = 0.5; // compression factor (50%)
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          canvas.toBlob(blob => {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "compressed_" + file.name;
+            link.click();
+          }, "image/jpeg", 0.7); // quality 70%
+        };
+      };
+    });
+  }
+</script>
+
+</body>
+</html>
